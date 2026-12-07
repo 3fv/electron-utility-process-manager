@@ -5,8 +5,7 @@ name: Release
 # token or interactive two-factor prompt is involved.
 #
 # A failed publish job can be re-run on its own: it publishes the tag the
-# version job already pushed. `bump: none` publishes the version already in
-# package.json at the dispatched commit, without bumping or tagging.
+# version job already pushed.
 #
 # pnpm is installed at the version pinned by the `packageManager` field of
 # package.json.
@@ -15,14 +14,12 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description:
-          Version bump ("none" publishes the current package.json version)
+        description: Version bump
         type: choice
         options:
           - patch
           - minor
           - major
-          - none
         default: patch
       dist-tag:
         description: npm dist-tag to publish under
@@ -46,8 +43,10 @@ jobs:
         run:
           npm install -g "$(node -p "require('./package.json').packageManager")"
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lockfile:verify
+      - run: pnpm run --if-present prepare:ci
+      - run: xvfb-run -a pnpm check
       - name: Bump version, commit, tag and push
-        if: inputs.bump != 'none'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -55,12 +54,9 @@ jobs:
           git push --follow-tags origin "HEAD:${GITHUB_REF_NAME}"
       - name: Resolve the ref to publish
         id: release-ref
-        run: |
-          if [ "${{ inputs.bump }}" = "none" ]; then
-            echo "ref=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-          fi
+        run:
+          echo "ref=v$(node -p "require('./package.json').version")" >>
+          "$GITHUB_OUTPUT"
 
   publish:
     name: Publish to npm

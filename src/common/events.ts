@@ -1,82 +1,68 @@
 import Tracer from "tracer"
-import type { ClientEventHandler, ServiceExitEvent, ServiceExitHandler } from "./types.js"
+import type { AnyData, ServiceExitEvent } from "./types.js"
 
+/** Writes the failures of the handlers. */
 const log = Tracer.colorConsole({ level: "info" })
 
-/**
- * Holds the handlers a client registered for
- * events pushed by the `utilityProcess`
- */
-export class ClientEventHandlers {
-  private readonly handlers_ = new Set<ClientEventHandler>()
-  
+/** The handlers registered for one kind of notification. */
+export class HandlerSet<Event> {
+  /** The registered handlers. */
+  private readonly handlers_ = new Set<(event: Event) => void>()
+
   /**
-   * Register a handler
+   * @param failureMessage what the log says when a handler throws
+   */
+  constructor(private readonly failureMessage: string) {}
+
+  /**
+   * Register a handler.
    *
-   * @param handler
+   * @param handler the handler to call on every notification
    * @returns a function which removes the handler
    */
-  add(handler: ClientEventHandler): () => void {
+  add(handler: (event: Event) => void): () => void {
     this.handlers_.add(handler)
     return () => this.remove(handler)
   }
-  
-  remove(handler: ClientEventHandler): void {
+
+  /**
+   * Remove a handler.
+   *
+   * @param handler the handler registered with `add`
+   */
+  remove(handler: (event: Event) => void): void {
     this.handlers_.delete(handler)
   }
-  
+
   /**
-   * Call every handler with the event data, a handler
-   * which throws does not stop the others
+   * Call every handler with the event; a handler which throws does not stop
+   * the others.
    *
-   * @param data
+   * @param event what the handlers are told
    */
-  dispatch(data: any): void {
+  dispatch(event: Event): void {
     for (const handler of [...this.handlers_]) {
       try {
-        handler(data)
+        handler(event)
       } catch (err) {
-        log.error(`Event handler failed`, err)
+        log.error(this.failureMessage, err)
       }
     }
   }
 }
 
-/**
- * Holds the handlers registered for the
- * exit of a service (`utilityProcess`)
- */
-export class ServiceExitHandlers {
-  private readonly handlers_ = new Set<ServiceExitHandler>()
-  
-  /**
-   * Register a handler
-   *
-   * @param handler
-   * @returns a function which removes the handler
-   */
-  add(handler: ServiceExitHandler): () => void {
-    this.handlers_.add(handler)
-    return () => this.remove(handler)
+/** Holds the handlers a client registered for events pushed by the `utilityProcess`. */
+export class ClientEventHandlers extends HandlerSet<AnyData> {
+  /** Creates an empty set. */
+  constructor() {
+    super("Event handler failed")
   }
-  
-  remove(handler: ServiceExitHandler): void {
-    this.handlers_.delete(handler)
-  }
-  
-  /**
-   * Call every handler with the exit event, a handler
-   * which throws does not stop the others
-   *
-   * @param event
-   */
-  dispatch(event: ServiceExitEvent): void {
-    for (const handler of [...this.handlers_]) {
-      try {
-        handler(event)
-      } catch (err) {
-        log.error(`Exit handler failed`, err)
-      }
-    }
+}
+
+/** Holds the handlers registered for the exit of a service (`utilityProcess`). */
+export class ServiceExitHandlers extends HandlerSet<ServiceExitEvent> {
+  /** Creates an empty set. */
+  constructor() {
+    super("Exit handler failed")
   }
 }

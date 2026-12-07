@@ -1,0 +1,6 @@
+{
+  ".": "node",
+  "./main": "electron-main",
+  "./node": "electron-utility",
+  "./renderer": "electron-renderer"
+}

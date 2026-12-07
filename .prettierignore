@@ -1,0 +1,14 @@
+# Dependencies, build and generated output, coverage.
+node_modules/
+lib/
+build/
+dist/
+coverage/
+tests/generated/
+apidoc/
+examples/lib-examples/
+pnpm-lock.yaml
+# Agent tool state.
+.omc/
+.omx/
+.remember/
