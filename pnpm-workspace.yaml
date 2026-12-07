@@ -6,3 +6,4 @@ minimumReleaseAge: 0
 
 allowBuilds:
   "@parcel/watcher": false
+  "@swc/core": false

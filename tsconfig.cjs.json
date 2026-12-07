@@ -1,11 +1,11 @@
 {
   "extends": "./tsconfig.base.json",
-	"compilerOptions": {
-		"target": "es2017",
-		"rootDir": "./src",
-		"outDir": "./lib/cjs",
-    "module": "CommonJS"
-	},
-	"include": ["src/**/*.*"]
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/cjs",
+    "module": "commonjs",
+    "moduleResolution": "bundler",
+    "tsBuildInfoFile": "build/tsbuildinfo/cjs.tsbuildinfo"
+  },
+  "include": ["src"]
 }
-

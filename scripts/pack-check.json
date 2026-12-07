@@ -1,0 +1,5 @@
+{
+  "acceptedProblems": {
+    "cjs-only-exports-default": "node precedes import so that a process loads a single CommonJS build and a single singleton"
+  }
+}

@@ -1,15 +1,7 @@
 {
-	"extends": "./tsconfig.base.json",
-	"compilerOptions": {
-		"composite": true
-	},
-	"references": [
-		{ "path": "./tsconfig.mjs.json"},
-		{ "path": "./tsconfig.cjs.json"}
-	],
-	"files": [],
-	"include": [],
-	"exclude": [
-		"**/*.*"
-	]
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.cjs.json" },
+    { "path": "./tsconfig.esm.json" }
+  ]
 }

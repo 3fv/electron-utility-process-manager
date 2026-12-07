@@ -1,0 +1,50 @@
+name: CI
+
+# `check` gates: formatting, lint, build, typecheck, tests with coverage, the
+# packed tarball and the API check. `network` runs the tests that need the
+# network and never gates.
+#
+# pnpm is installed at the version pinned by the `packageManager` field of
+# package.json.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Install pnpm
+        run:
+          npm install -g "$(node -p "require('./package.json').packageManager")"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lockfile:verify
+      - run: pnpm run --if-present prepare:ci
+      - run: xvfb-run -a pnpm check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+
+  network:
+    name: Network tests
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Install pnpm
+        run:
+          npm install -g "$(node -p "require('./package.json').packageManager")"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run --if-present test:network

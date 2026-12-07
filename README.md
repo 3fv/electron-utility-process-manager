@@ -2,8 +2,17 @@
 
 ## Overview
 
-`@3fv/electron-utility-process-manager` manages `1..n` `Electron.utilityProcess` instances/services/processes via a
-single library & provides fully typed client facades automatically
+`@3fv/electron-utility-process-manager` manages `1..n` `Electron.utilityProcess`
+instances/services/processes via a single library & provides fully typed client
+facades automatically
+
+> **Protocol break in the next major version.** The names of `MessageKind` and
+> `IPCChannel` are written on the wire between the main, renderer and utility
+> processes, and they changed (`MessageKind.Request` is now
+> `MessageKind.REQUEST`, and its value `"Request"` is now `"REQUEST"`). Every
+> process of an application must run the same major version of this package: an
+> old main process cannot talk to a new utility process. The `CHANGELOG.md`
+> lists every change and how to migrate.
 
 ## Install
 
@@ -11,10 +20,15 @@ single library & provides fully typed client facades automatically
 pnpm add @3fv/electron-utility-process-manager
 ```
 
+In Node and Electron the CommonJS build always loads, so each process holds one
+`upmNodeProcess` singleton. Native ESM consumers use the named exports (for
+example `upmNodeProcess`) or `.default`.
+
 ## Usage
 
-This library integrates into the `node`, `main` and `renderer` processes to provide
-transparent access from any process to a `node` (`Electron.utilityProcess`).
+This library integrates into the `node`, `main` and `renderer` processes to
+provide transparent access from any process to a `node`
+(`Electron.utilityProcess`).
 
 ### Possible Use-cases
 
@@ -22,26 +36,29 @@ transparent access from any process to a `node` (`Electron.utilityProcess`).
 - renderer -> node
 - node -> node
 
-
 ### Debugging Config (Applies to all examples)
 
-In order to debug a service/utility process, simply add the following to
-the `options` argument passed to `createService`
+In order to debug a service/utility process, simply add the following to the
+`options` argument passed to `createService`
 
 ```typescript
 // ENABLE DEBUGGING (standard node.js inspect config)
 const options = {
   inspect: {
-    break: true, 
+    break: true,
     port: 9449
   }
 }
-upmMainServiceManager.createService("example-service", "/path/to/entry.js", options)
+upmMainServiceManager.createService(
+  "example-service",
+  "/path/to/entry.js",
+  options
+)
 ```
-> NOTE: If `break` is `true` the utility/service process
->  will not be paused until a debugger is attached.
->  the process will print a chrome debugging url (i.e. `ws://`)
 
+> NOTE: If `break` is `true` the utility/service process will not be paused
+> until a debugger is attached. the process will print a chrome debugging url
+> (i.e. `ws://`)
 
 ### Pushing events from the utility process
 
@@ -51,7 +68,10 @@ to every client: the main process (`"main"`, exported as `MainClientId`) and
 each client holding a port.
 
 ```typescript
-import upmNodeProcess, { MainClientId } from "@3fv/electron-utility-process-manager/node"
+import {
+  MainClientId,
+  upmNodeProcess
+} from "@3fv/electron-utility-process-manager/node"
 
 // EVERY CLIENT
 upmNodeProcess.sendEvent({ progress: 0.5 })
@@ -78,7 +98,8 @@ const removeHandler = client.addEventHandler(data => {
 
 When a request handler in the utility process throws, the client's
 `executeRequest(...)` rejects with a `UPMRequestError` that carries the original
-error's `message`, `name`, `code` and `details`, plus its stack as `remoteStack`:
+error's `message`, `name`, `code` and `details`, plus its stack as
+`remoteStack`:
 
 ```typescript
 import { UPMRequestError } from "@3fv/electron-utility-process-manager"
@@ -130,192 +151,110 @@ const removeHandler = service.addExitHandler(({ code, expected }) => {
 ### Logging
 
 The library logs through `tracer`. Lifecycle messages (a service or a client
-port being created, handlers being registered), warnings and errors are
-written; the per-message lines (each message received, handled or sent) are
-logged at `debug` and are not written.
+port being created, handlers being registered), warnings and errors are written;
+the per-message lines (each message received, handled or sent) are logged at
+`debug` and are not written.
 
 ### Examples
 
-#### Simple Example
+[`examples/`](examples) holds two Electron applications: `simple`, which avoids
+typing wherever possible, and `complex`, which is fully typed through a request
+map (`PingPongExampleService`) and the typed service client. Each runs a utility
+process (`examples/common/exampleNode.ts`), talks to it from the main process
+and from a renderer, and prints what it sees. See
+[`examples/README.md`](examples/README.md) for how to build and run them.
 
-> NOTE: The simple example uses the bare-bones approach
-> and basically avoids typing wherever possible. For a
-> fully typed example, checkout the [complex example](#complex-example)
-
-##### Node/Utility Process ([simple-node.ts](examples/simple/simple-node.ts))
-
-```typescript
-import upmNodeProcess from "@3fv/electron-utility-process-manager/node"
-
-upmNodeProcess.addEventHandler((clientId, port, payload) => {
-  console.info(`Received event from (${clientId})`, payload)
-  return true
-})
-
-upmNodeProcess.addRequestHandler("ping", async (type, messageId, what:string) => {
-  console.info(`Ping request received (${messageId})`, what)
-  return `pong: ${what}`
-})
-```
-
-##### Main Process ([simple-main.ts](examples/simple/simple-main.ts))
+The three sides of an application look like this:
 
 ```typescript
-import { app, BrowserWindow } from "electron"
-import { UPM } from "@3fv/electron-utility-process-manager"
-import type { UPMMainService } from "@3fv/electron-utility-process-manager/main"
-import Path from "path"
+// UTILITY PROCESS
+import { upmNodeProcess } from "@3fv/electron-utility-process-manager/node"
 
-let upmService:UPMMainService = null
-
-async function start() {
-  const upm = await import("@3fv/electron-utility-process-manager/main")
-  const upmManager = upm.upmMainServiceManager
-  
-  Object.assign(global, {
-    upm, upmManager
-  })
-  
-  console.info("UPM manager ready, now creating service", upmManager)
-  upmService = await upmManager.createService("simple", Path.join(__dirname, "simple-node.js"))
-  console.info("UPM service ready")
-  
-  upmService.sendEvent("test123")
-  
-  const clientPort = upmManager.createMainChannel("simple", "main-channel-01")
-  console.info("Start the client port")
-  if (UPM.isMessagePort(clientPort)) clientPort.start()
-  
-  console.info("Post a message directly")
-  clientPort.postMessage({
-    channel: UPM.IPCChannel.UPMServiceMessage,
-    payload: { kind: UPM.MessageKind.Event, messageId: -1, data: { test: "test456" } }
-  })
-  
-  console.info("Send event via the UPMMainService wrapper")
-  upmService.sendEvent({ test: "test789" }, clientPort)
-  
-  console.info(`Creating port client`)
-  const client = upmManager.createMainClient("simple", "main-client-01")
-  console.info(`Send request/response: ping`)
-  
-  const pongResult = await client.executeRequest("ping", "main")
-  console.info(`Received pong response`, pongResult)
-  
-  await createWindow()
-  
-  app.on("activate", function() {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
-}
-
-
-/**
- * Boilerplate
- *
- * > Note: this can be done via a preload script,
- *     but for the sake of simplicity, we are just
- *     disabling all security here
- *
- * @returns {Promise<void>}
- */
-async function createWindow():Promise<void> {
-  const mainWindow = new BrowserWindow({
-    width: 1000, height: 1000, webPreferences: {
-      contextIsolation: false, nodeIntegration: true, sandbox: false, devTools: true
-    }
-  })
-  
-  const htmlFile = Path.resolve(__dirname, "..", "..", "..", "examples", "simple", "simple-renderer.html")
-  mainWindow.webContents.openDevTools({ mode: "right" })
-  
-  await mainWindow.loadFile(htmlFile)
-}
-
-app.whenReady().then(start)
-
-app.on("window-all-closed", function() {
-  if (process.platform !== "darwin") app.quit()
-})
-
+upmNodeProcess.addRequestHandler(
+  "ping",
+  async (_type, _messageId, what: string) => `pong: ${what}`
+)
 ```
-
-##### Renderer Process ([simple-renderer.ts](examples/simple/simple-renderer.ts))
 
 ```typescript
-import UPMRendererClientFactory from "@3fv/electron-utility-process-manager/renderer"
+// MAIN PROCESS
+import { upmMainServiceManager } from "@3fv/electron-utility-process-manager/main"
 
-document.querySelector("#root").innerHTML = `simple-renderer-example`
-
-async function simpleExampleUPM() {
-  const client = await UPMRendererClientFactory.createClient("simple", `${process.type}-01`)
-  const result = await client.executeRequest("ping", process.type)
-  console.info(`Result: ${result}`)
-}
-
-simpleExampleUPM()
-    .catch(err => console.error(`renderer error: ${err.message}`, err))
-
-export {}
+const service = await upmMainServiceManager.createService("simple", entryFile),
+  pong = await service.executeRequest("ping", "main")
 ```
 
-#### Complex Example
+```typescript
+// RENDERER PROCESS
+import { UPMRendererClientFactory } from "@3fv/electron-utility-process-manager/renderer"
 
-Checkout the [source here](examples/complex), it's basically the simple example,
-but fully typed
+const client = await UPMRendererClientFactory.createClient(
+    "simple",
+    "renderer-01"
+  ),
+  pong = await client.executeRequest("ping", "renderer")
+```
+
+## API
+
+| Import                                           | Provides                                                                                                                                                                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@3fv/electron-utility-process-manager`          | The shared types and clients: `MessagePortClient`, `UPMRequestError`, `RequestCancelledCode`, `MessageKind`, `IPCChannel`, `PendingRequests`, the envelope helpers and `UPM` (the namespace of all of them) |
+| `@3fv/electron-utility-process-manager/main`     | `upmMainServiceManager` (`UPMMainServiceManager`), `UPMMainService`                                                                                                                                         |
+| `@3fv/electron-utility-process-manager/node`     | `upmNodeProcess` (`UPMNodeProcess`), `MainClientId`                                                                                                                                                         |
+| `@3fv/electron-utility-process-manager/renderer` | `UPMRendererClientFactory`                                                                                                                                                                                  |
+
+Each entry point runs in one kind of process: `main` and `renderer` need
+`electron`, `node` needs `process.parentPort` (a `utilityProcess`).
+
+## Layout
+
+| Path                                         | Contents                                                              |
+| -------------------------------------------- | --------------------------------------------------------------------- |
+| `src/`                                       | The sources: `common/`, `main/`, `node/` and `renderer/` entry points |
+| `tests/`                                     | Jest tests, which import the package by name                          |
+| `tests/cjs/`                                 | Tests that mock `electron` or reload modules                          |
+| `tests/integration/`                         | Real Electron main, utility and renderer processes (`.cjs` fixtures)  |
+| `examples/`                                  | The sample applications (a private workspace package)                 |
+| `lib/cjs`, `lib/esm`                         | The build: CommonJS and ES modules with declarations (ignored)        |
+| `scripts/`, `tests/lint/`, `tests/standard/` | The shared library standard's tooling and checks                      |
+
+`STYLE.md` is the code style, and `AGENTS.md` describes the repository for
+contributors and coding agents, including every command.
 
 ## Commands
 
 [pnpm](https://pnpm.io) is the package manager, at the version pinned by the
-`packageManager` field of `package.json`. The repository is a pnpm workspace of
-two packages: the library at the root and [`examples`](examples), which depends
-on the library through `workspace:*`.
+`packageManager` field of `package.json`.
 
-| Command                                  | What it does                                                    |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| `pnpm install`                           | Installs dependencies from `pnpm-lock.yaml`                     |
-| `pnpm build`                             | Compiles `src/` to `lib/mjs` and `lib/cjs` (`tsc -b`)           |
-| `pnpm build:watch`                       | Same, in watch mode                                             |
-| `pnpm build:examples`                    | Compiles `examples/` to `examples/lib-examples` (build first)   |
-| `pnpm example --example=<simple\|complex>` | Runs a built example in Electron, restarting it on changes    |
-| `pnpm test`                              | Runs jest over the compiled specs in `lib/cjs` (build first)    |
-| `pnpm release`                           | Starts the GitHub Actions release workflow (patch bump)         |
-
-The package is a hybrid: `lib/mjs` holds the ES modules and `lib/cjs` the
-CommonJS build, selected through the `exports` map of `package.json`. The
-`node` and `browser` conditions come first in that map and select the CommonJS
-build, so Node and Electron load `lib/cjs` for `import` as well as `require`.
-
-Electron downloads its binary the first time it runs, so `pnpm install` does not
-fetch it. `pnpm-workspace.yaml` denies the `@parcel/watcher` install script; its
-native binary comes from its optional dependencies. It also sets
-`minimumReleaseAge: 0`, so a dependency released within the last day installs.
-
-To use a local checkout from another project, run
-`pnpm link /path/to/electron-utility-process-manager` in that project after
-`pnpm build` here.
+| Command                                    | What it does                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `pnpm build`                               | Compiles `src/` to `lib/cjs` and `lib/esm`                                                        |
+| `pnpm build:examples`                      | Compiles the examples against the build                                                           |
+| `pnpm example --example=<simple\|complex>` | Runs a built example in Electron (`--break` pauses the main process)                              |
+| `pnpm example:smoke`                       | Runs both examples once without a visible window; each exits 0 when its renderer got an answer    |
+| `pnpm test`                                | Cleans, builds and runs the unit tests                                                            |
+| `pnpm test:coverage`                       | The same, with the 100% coverage threshold on the unit tests                                      |
+| `pnpm test:integration`                    | Runs real Electron processes (needs a display, `xvfb-run` on Linux), without coverage             |
+| `pnpm lint`                                | ESLint with the library standard                                                                  |
+| `pnpm check`                               | Everything CI runs: format, lint, build, typecheck, coverage, integration, package and API checks |
+| `pnpm dev`                                 | Rebuilds and reruns the tests on change                                                           |
 
 ## Releasing
 
-Releases run entirely in GitHub Actions (`.github/workflows/release.yml`),
-started by `pnpm release` or by
-`gh workflow run release.yml --ref master -f bump=<patch|minor|major|none>` (add
-`-f dist-tag=<tag>` to publish under a tag other than `latest`):
+Releases run in GitHub Actions (`.github/workflows/release.yml`). `pnpm release`
+starts a patch release; `pnpm release:minor` and `pnpm release:major` start the
+others. The same is available as
+`gh workflow run release.yml --ref master -f bump=<patch|minor|major>`, adding
+`-f dist-tag=<tag>` to publish under a tag other than `latest`.
 
-1. The `version` job runs `pnpm version`, which builds and tests the package
-   (`preversion`), commits and tags `vX.Y.Z`, and pushes both to `master`.
-2. The `publish` job checks out that tag, builds it and runs `npm publish`
-   through npm trusted publishing, so no npm token or two-factor prompt is
-   involved. If it fails, re-run that job alone: it publishes the same tag.
-
-`bump=none` publishes the version already in `package.json` at the dispatched
-commit without bumping or tagging.
+1. The version job installs from the lockfile, checks that the lockfile holds no
+   link outside the repository, runs `pnpm check`, then bumps the version,
+   commits, tags `vX.Y.Z` and pushes to `master`.
+2. The publish job checks out that tag, builds it and runs `npm publish` through
+   npm trusted publishing, so no npm token or two-factor prompt is involved. If
+   it fails, re-run that job alone: it publishes the same tag.
 
 Trusted publishing needs a one-time registration of the workflow on npm:
 
     npm trust github @3fv/electron-utility-process-manager --repo 3fv/electron-utility-process-manager --file release.yml --allow-publish
-
-## TODO
-
-- [x] CI/CD (release workflow)
-- [ ] Tests (client-side event dispatch is covered; the Electron processes are not)
