@@ -1,6 +1,5 @@
 // =============================================================================
-// The library standard's Jest configuration: identical in every library that
-// follows the standard (STYLE.md, AGENTS.md "Commands").
+// Jest's configuration.
 //
 //  - Tests live in `tests/` and import the package by its name, so they run
 //    against the build (`lib/cjs`), which runs untransformed.
@@ -19,15 +18,13 @@ const RootPath = import.meta.dirname,
   /** The test folders that hold a project of their own rather than unit tests. */
   NonUnitTestPatterns = [
     "<rootDir>/tests/lint/",
-    "<rootDir>/tests/standard/",
     "<rootDir>/tests/integration/",
     "<rootDir>/tests/network/"
   ],
   /** Files Jest never transforms: dependencies and the build under test. */
   UntransformedPatterns = ["/node_modules/", "<rootDir>/lib/"],
   /**
-   * Where Jest never looks for modules: `build/` holds generated output, among
-   * it the published package `api:check` unpacks, whose name is this one's.
+   * Where Jest never looks for modules: `build/` holds generated output.
    */
   IgnoredModulePathPatterns = ["<rootDir>/build/"],
   /** The test files swc transforms: TypeScript sources. */
@@ -66,10 +63,7 @@ const RootPath = import.meta.dirname,
   UnitProject = {
     ...ProjectDefaults,
     displayName: "unit",
-    testMatch: [
-      "<rootDir>/tests/**/*.test.ts",
-      "<rootDir>/tests/generated/**/*.test.ts"
-    ],
+    testMatch: ["<rootDir>/tests/**/*.test.ts"],
     testPathIgnorePatterns: ["/node_modules/", ...NonUnitTestPatterns],
     transform: createSwcTransform("commonjs")
   },
@@ -90,13 +84,6 @@ const RootPath = import.meta.dirname,
     testMatch: ["<rootDir>/tests/lint/**/*.test.mjs"],
     transform: {}
   },
-  /** The checks that the repository follows the standard. */
-  StandardProject = {
-    ...ProjectDefaults,
-    displayName: "standard",
-    testMatch: ["<rootDir>/tests/standard/**/*.test.ts"],
-    transform: createSwcTransform("commonjs")
-  },
   /** A project for a test folder the repository may hold, by folder name. */
   createFolderProject = name => ({
     ...ProjectDefaults,
@@ -115,7 +102,7 @@ const RootPath = import.meta.dirname,
   /**
    * The compiled modules of type-only sources: they hold nothing but the
    * preamble, so there is no code of theirs to cover. Every other module is
-   * collected; `tests/standard` checks that this list holds empty modules only.
+   * collected.
    */
   EmptyModuleFiles = Fs.globSync("lib/cjs/**/*.js", { cwd: RootPath }).filter(
     file =>
@@ -129,7 +116,6 @@ export default {
     UnitProject,
     ESMProject,
     LintProject,
-    StandardProject,
     ...OptionalProjectNames.filter(name =>
       Fs.existsSync(Path.join(RootPath, "tests", name))
     ).map(createFolderProject)

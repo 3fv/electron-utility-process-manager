@@ -8,7 +8,6 @@
 import { execFileSync } from "node:child_process"
 import Fs from "node:fs"
 import Path from "node:path"
-import { RootPath } from "./standard-files.mjs"
 
 /** The lockfile's name. */
 const LockfileName = "pnpm-lock.yaml",
@@ -27,7 +26,6 @@ function readLockfile() {
   try {
     return {
       text: execFileSync("git", ["show", `:${LockfileName}`], {
-        cwd: RootPath,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
         maxBuffer: 256 * 1024 * 1024
@@ -36,7 +34,7 @@ function readLockfile() {
     }
   } catch {
     return {
-      text: Fs.readFileSync(Path.join(RootPath, LockfileName), "utf8"),
+      text: Fs.readFileSync(LockfileName, "utf8"),
       source: "working tree (the lockfile is not staged or tracked)"
     }
   }
@@ -66,9 +64,10 @@ function findEscapingReferences(text) {
     }
     if (reference) {
       const target = reference[1].replace(/^(?:link|file):/, ""),
-        resolved = Path.resolve(RootPath, importer, target),
+        resolved = Path.resolve(importer, target),
         inside =
-          resolved === RootPath || resolved.startsWith(`${RootPath}${Path.sep}`)
+          resolved === process.cwd() ||
+          resolved.startsWith(`${process.cwd()}${Path.sep}`)
 
       if (Path.isAbsolute(target) || !inside) {
         found.add(`importer ${importer}: ${reference[1]} -> ${resolved}`)

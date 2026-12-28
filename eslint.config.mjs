@@ -1,5 +1,5 @@
 // =============================================================================
-// The library standard's eslint: mechanical enforcement of the recurring
+// This repository's eslint: mechanical enforcement of the recurring
 // violation classes of STYLE.md. This file is identical in every library
 // that follows the standard.
 //
@@ -759,12 +759,10 @@ export default tseslint.config(
   },
   {
     // Files whose purpose is console output: the scripts run directly, the
-    // standard's own command-line tools, generators and `.pnpmfile.cjs`, which
-    // pnpm runs and which reports the links it makes. The lint rules they share
-    // (`scripts/lint/**`) stay under the ban.
+    // generators, and `.pnpmfile.cjs`, which pnpm runs and which reports the
+    // links it makes. The lint rules (`scripts/lint/**`) stay under the ban.
     files: [
       "scripts/*.mjs",
-      "scripts/standard/**",
       "scripts/common/**",
       "scripts/generators/**",
       ".pnpmfile.cjs"

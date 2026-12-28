@@ -2,9 +2,9 @@
 
 The conventions of the `@3fv` libraries: `@3fv/guard`, `@3fv/deferred`,
 `@3fv/prelude-ts`, `@3fv/ditsy`, `@3fv/logger-proxy` and
-`@3fv/electron-utility-process-manager`. This file is identical in every
-library; it is changed only in the canonical repository and synced to the
-others, and `pnpm standard:verify` fails when a copy differs.
+`@3fv/electron-utility-process-manager`. The libraries aim to read the same way,
+so a change here is worth carrying to the others; nothing hash-checks or pins
+the copies.
 
 `pnpm lint` (`eslint.config.mjs`) enforces the rules a tool can decide over
 every TypeScript and JavaScript source file of the repository: sources, tests,
@@ -65,12 +65,8 @@ renamed.
   `import` / `export` — EVER").
 - A symbol is public when a barrel re-exports it. Adding a symbol to a barrel is
   a minor change; removing or renaming one is breaking.
-- `pnpm api:check` compares the published surface with the committed snapshot;
-  `pnpm api:snapshot` updates it, and the change appears in the diff for review.
-- `pnpm pack:check` verifies that the packed tarball contains what `exports`
-  promises and that the types resolve for both `import` and `require`. A known
-  arethetypeswrong problem is accepted, with a reason, in
-  `scripts/pack-check.json`: `{ "acceptedProblems": { "<rule>": "<reason>" } }`.
+- Adding, removing or renaming anything the `exports` map publishes is reviewed
+  in the diff, and a removal or rename is a breaking change (see below).
 
 ---
 
@@ -121,8 +117,7 @@ enforce is noise, hence:
   runs against the build output (`lib/cjs`, with coverage mapped back to
   `src/`). The test configuration compiles `tests/` only, never `src/` a second
   time (see "No `src/` traversal in `import` / `export` — EVER").
-- Test helpers live in `tests/helpers/`, fixtures in `tests/fixtures/`, the
-  conformance tests of the shared standard in `tests/standard/`.
+- Test helpers live in `tests/helpers/` and fixtures in `tests/fixtures/`.
 - A test that mocks a module lives under a `cjs/` folder of `tests/`. It calls
   `jest.mock(...)` first and only then `require()`s the module under test; never
   rely on `jest.mock` being hoisted above `import` statements. The transform
@@ -132,8 +127,6 @@ enforce is noise, hence:
   also live under `cjs/`; the `esm` Jest project skips `cjs/` folders.
 - Class names survive the test transform (swc `keepClassNames`), so a test may
   read `Class.name`.
-- Generated tests live in `tests/generated/`, are produced by `pnpm generate`
-  and are not tracked.
 - Coverage is 100% of statements, branches, functions and lines, with no
   coverage-ignore comments: a branch that cannot be reached is deleted, not
   excluded.
@@ -1336,9 +1329,9 @@ Two library markers deserve their reasons spelled out:
   streams").
 
 **Files whose purpose is console output are exempt as a category**, not per
-site: build and standard-tooling scripts (`scripts/*.mjs`, `scripts/standard/`,
-`.pnpmfile.cjs`) and logging appenders with their tests. The category globs live
-in `eslint.config.mjs`; a file outside them takes the marker.
+site: the scripts run directly (`scripts/*.mjs`, `.pnpmfile.cjs`) and logging
+appenders with their tests. The category globs live in `eslint.config.mjs`; a
+file outside them takes the marker.
 
 ---
 

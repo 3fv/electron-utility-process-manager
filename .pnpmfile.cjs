@@ -1,25 +1,30 @@
 /**
- * pnpm's install hooks: they link this repository's dependencies to the
- * sibling libraries checked out beside it.
+ * pnpm's install hooks: every dependency that is a sibling library checked out
+ * beside this repository becomes `link:<its directory>`, so a local install
+ * always builds against the working copies.
  *
- * `LINK_SIBLING_PACKAGES` picks the mode:
+ * Those `link:` specifiers land in `pnpm-lock.yaml` as well, and a lockfile
+ * that names a path on one machine installs nowhere else, so the pre-commit
+ * hook runs `pnpm lockfile:verify` against the staged lockfile and refuses a
+ * commit that carries them.
  *
- * - unset: every dependency that is a sibling becomes `link:<its directory>`;
- * - `0`: nothing is rewritten, so dependencies resolve from the registry;
- * - `tarball`: a sibling becomes `file:<its newest build/pack/*.tgz>` when it
- *   has one, and is left alone otherwise.
+ * `SKIP_LOCAL=1` leaves every dependency alone, which is how the lockfile is
+ * written for a commit: the hook still runs, so pnpm still records this file's
+ * checksum in the lockfile, where `--ignore-pnpmfile` would drop it and make
+ * `pnpm install --frozen-lockfile` fail with
+ * `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`.
  *
  * The hook never throws: an error is logged and the manifest stays as it was.
  */
-/** The mode: `0`, `tarball`, or none for linking. */
-const { LINK_SIBLING_PACKAGES: Mode = "" } = process.env,
+/** Whether the local checkouts are left out, so dependencies resolve normally. */
+const SkipLocal = process.env.SKIP_LOCAL === "1",
   /** Node's path module. */
   Path = require("node:path"),
   /** Node's file system module. */
   Fs = require("node:fs"),
   /** The repository directory. */
   WorkPath = Path.dirname(module.filename),
-  /** The directory that holds the sibling checkouts. */
+  /** The directory that holds the checkouts beside this one. */
   ParentPath = Path.resolve(WorkPath, ".."),
   /** The dependency fields the hook rewrites. */
   DependencyFields = ["dependencies", "devDependencies"]
@@ -39,30 +44,12 @@ function isDirectory(path) {
 }
 
 /**
- * The dependency specifier a sibling is rewritten to in the current mode.
+ * The packages checked out beside this repository: the package name and
+ * directory of every other directory that holds a `package.json`.
  *
- * @param {string} siblingPath the sibling's directory
- * @returns {string | null} the specifier, or none to leave the dependency alone
+ * @returns {Record<string, string>} each directory, by package name
  */
-function createSpecifier(siblingPath) {
-  if (Mode === "tarball") {
-    const {
-        findNewestTarball
-      } = require("./scripts/standard/standard-files.mjs"),
-      tarball = findNewestTarball(Path.join(siblingPath, "build", "pack"))
-
-    return tarball ? `file:${tarball}` : null
-  }
-  return `link:${siblingPath}`
-}
-
-/**
- * The siblings beside this repository: the package name and directory of every
- * other directory that holds a `package.json`.
- *
- * @returns {Record<string, string>} each sibling's directory, by package name
- */
-function findSiblings() {
+function findLocalPackages() {
   return Object.fromEntries(
     Fs.readdirSync(ParentPath)
       .map(name => Path.join(ParentPath, name))
@@ -80,27 +67,23 @@ function findSiblings() {
 }
 
 /**
- * pnpm's `readPackage` hook: points every dependency that is a sibling at the
- * sibling's checkout or tarball, as the mode says.
+ * pnpm's `readPackage` hook: points every dependency that is checked out
+ * beside this repository at that checkout.
  *
  * @param {object} pkg the manifest pnpm read
  * @returns {object} the manifest with the rewrites
  */
 function readPackage(pkg) {
   try {
-    if (Mode === "0") {
+    if (SkipLocal) {
       return pkg
     }
-    const siblings = findSiblings()
+    const local = findLocalPackages()
 
     for (const field of DependencyFields) {
       for (const name of Object.keys(pkg[field] ?? {})) {
-        const specifier = siblings[name]
-          ? createSpecifier(siblings[name])
-          : null
-
-        if (specifier) {
-          pkg[field][name] = specifier
+        if (local[name]) {
+          pkg[field][name] = `link:${local[name]}`
         }
       }
     }

@@ -17,10 +17,8 @@ import { parseArgs } from "node:util"
 import ElectronMon from "electronmon"
 import electronFile from "electron"
 
-/** The repository root. */
-const RootPath = Path.resolve(import.meta.dirname, ".."),
-  /** The inspector port of the main process. */
-  InspectPort = 9339,
+/** The inspector port of the main process. */
+const InspectPort = 9339,
   /** How long a smoke run may take, in milliseconds. */
   SmokeTimeoutMs = 60_000,
   /** The files electronmon does not watch. */
@@ -47,9 +45,8 @@ const RootPath = Path.resolve(import.meta.dirname, ".."),
   }).values,
   /** The example to run. */
   exampleName = Options.example,
-  /** The built main process of the example. */
-  mainFile = Path.join(
-    RootPath,
+  /** The built main process of the example, from the working directory. */
+  mainFile = Path.resolve(
     "examples",
     "lib-examples",
     `${exampleName}`,
@@ -78,7 +75,7 @@ if (Options.smoke) {
   const result = spawnSync(
     electronFile,
     [mainFile, "--smoke", ...(process.env.CI ? ["--no-sandbox"] : [])],
-    { cwd: RootPath, stdio: "inherit", timeout: SmokeTimeoutMs }
+    { stdio: "inherit", timeout: SmokeTimeoutMs }
   )
 
   process.exit(
@@ -88,7 +85,7 @@ if (Options.smoke) {
 
 try {
   await ElectronMon({
-    cwd: RootPath,
+    cwd: process.cwd(),
     args: [`--inspect${Options.break ? "-brk" : ""}=${InspectPort}`, mainFile],
     patterns: [
       `examples/lib-examples/${exampleName}/**/*.*`,

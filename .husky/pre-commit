@@ -1,0 +1,19 @@
+# Gates every commit, cheapest check first so a failure is reported early.
+#
+# `lockfile:verify` is the one gate `pnpm check` does not run. Working with the
+# sibling `@3fv` checkouts linked into `node_modules` is the normal local setup,
+# and `.pnpmfile.cjs` writes those `link:` paths into `pnpm-lock.yaml` too. The
+# script reads the STAGED lockfile, so the links stay local and never reach a
+# commit. See "Linking and lockfiles" in AGENTS.md for the commit procedure.
+#
+# Husky runs this with `sh -e`, so the first command that fails ends the hook
+# and the commit; neither `set -e` nor `&&` between the lines is needed.
+#
+# `prepare` skips husky when `CI` is set, so no workflow installs this. The
+# release workflow commits a version bump, and its own steps already run these.
+#
+# To bypass once, commit with `--no-verify`.
+
+pnpm lockfile:verify
+pnpm lint
+pnpm test

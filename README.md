@@ -209,15 +209,15 @@ Each entry point runs in one kind of process: `main` and `renderer` need
 
 ## Layout
 
-| Path                                         | Contents                                                              |
-| -------------------------------------------- | --------------------------------------------------------------------- |
-| `src/`                                       | The sources: `common/`, `main/`, `node/` and `renderer/` entry points |
-| `tests/`                                     | Jest tests, which import the package by name                          |
-| `tests/cjs/`                                 | Tests that mock `electron` or reload modules                          |
-| `tests/integration/`                         | Real Electron main, utility and renderer processes (`.cjs` fixtures)  |
-| `examples/`                                  | The sample applications (a private workspace package)                 |
-| `lib/cjs`, `lib/esm`                         | The build: CommonJS and ES modules with declarations (ignored)        |
-| `scripts/`, `tests/lint/`, `tests/standard/` | The shared library standard's tooling and checks                      |
+| Path                 | Contents                                                                  |
+| -------------------- | ------------------------------------------------------------------------- |
+| `src/`               | The sources: `common/`, `main/`, `node/` and `renderer/` entry points     |
+| `tests/`             | Jest tests, which import the package by name                              |
+| `tests/cjs/`         | Tests that mock `electron` or reload modules                              |
+| `tests/integration/` | Real Electron main, utility and renderer processes (`.cjs` fixtures)      |
+| `examples/`          | The sample applications (a private workspace package)                     |
+| `lib/cjs`, `lib/esm` | The build: CommonJS and ES modules with declarations (ignored)            |
+| `scripts/`           | Build, clean, the lockfile check, the example runner and the ESLint rules |
 
 `STYLE.md` is the code style, and `AGENTS.md` describes the repository for
 contributors and coding agents, including every command.
@@ -227,18 +227,25 @@ contributors and coding agents, including every command.
 [pnpm](https://pnpm.io) is the package manager, at the version pinned by the
 `packageManager` field of `package.json`.
 
-| Command                                    | What it does                                                                                      |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `pnpm build`                               | Compiles `src/` to `lib/cjs` and `lib/esm`                                                        |
-| `pnpm build:examples`                      | Compiles the examples against the build                                                           |
-| `pnpm example --example=<simple\|complex>` | Runs a built example in Electron (`--break` pauses the main process)                              |
-| `pnpm example:smoke`                       | Runs both examples once without a visible window; each exits 0 when its renderer got an answer    |
-| `pnpm test`                                | Cleans, builds and runs the unit tests                                                            |
-| `pnpm test:coverage`                       | The same, with the 100% coverage threshold on the unit tests                                      |
-| `pnpm test:integration`                    | Runs real Electron processes (needs a display, `xvfb-run` on Linux), without coverage             |
-| `pnpm lint`                                | ESLint with the library standard                                                                  |
-| `pnpm check`                               | Everything CI runs: format, lint, build, typecheck, coverage, integration, package and API checks |
-| `pnpm dev`                                 | Rebuilds and reruns the tests on change                                                           |
+| Command                                    | What it does                                                                                   |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `pnpm build`                               | Compiles `src/` to `lib/cjs` and `lib/esm`                                                     |
+| `pnpm build:examples`                      | Compiles the examples against the build                                                        |
+| `pnpm example --example=<simple\|complex>` | Runs a built example in Electron (`--break` pauses the main process)                           |
+| `pnpm example:smoke`                       | Runs both examples once without a visible window; each exits 0 when its renderer got an answer |
+| `pnpm test`                                | Cleans, builds and runs the unit tests                                                         |
+| `pnpm test:coverage`                       | The same, with the 100% coverage threshold on the unit tests                                   |
+| `pnpm test:integration`                    | Runs real Electron processes (needs a display, `xvfb-run` on Linux), without coverage          |
+| `pnpm lint`                                | ESLint, including this repository's own rules                                                  |
+| `pnpm check`                               | Everything CI runs: format, lint, build, typecheck, coverage and integration                   |
+| `pnpm dev`                                 | Rebuilds and reruns the tests on change                                                        |
+
+`pnpm install` installs a [husky](https://typicode.github.io/husky/) pre-commit
+hook (`.husky/pre-commit`) that runs `lockfile:verify`, `lint` and `test`, and
+ends the commit at the first failure. `lockfile:verify` is the gate `pnpm check`
+does not run: it reads the **staged** lockfile, so a `link:` or `file:`
+reference to a local checkout cannot reach a commit. Pass `--no-verify` to skip
+the hook once.
 
 ## Releasing
 
